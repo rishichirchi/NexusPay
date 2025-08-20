@@ -1,0 +1,19 @@
+package com.github.rishichirchi.account_service.entity;
+
+import java.math.BigDecimal;
+
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+
+@Entity
+@Data
+@AllArgsConstructor
+public class Account {
+    @Id
+    private String id;
+    private String userId;
+    private BigDecimal balance;
+    private String currency;
+}

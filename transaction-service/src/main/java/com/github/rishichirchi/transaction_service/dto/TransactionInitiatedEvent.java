@@ -13,5 +13,6 @@ public class TransactionInitiatedEvent {
     private String fromAccountId;
     private String toAccountId;
     private BigDecimal amount;
+    private Long transactionId;
 
 }

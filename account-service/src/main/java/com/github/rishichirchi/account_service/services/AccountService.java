@@ -1,11 +1,16 @@
 package com.github.rishichirchi.account_service.services;
 
 import com.github.rishichirchi.account_service.entity.Account;
+import com.github.rishichirchi.account_service.entity.ProcessedTransaction;
+import com.github.rishichirchi.account_service.exceptions.InsufficientFundsException;
 import com.github.rishichirchi.account_service.repositories.AccountRepository;
+import com.github.rishichirchi.account_service.repositories.ProcessedTransactionRepository;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -14,9 +19,11 @@ import java.util.UUID;
 public class AccountService {
 
     private final AccountRepository accountRepository;
+    private final ProcessedTransactionRepository processedTransactionRepository;
 
-    public AccountService(AccountRepository accountRepository) {
+    public AccountService(AccountRepository accountRepository, ProcessedTransactionRepository processedTransactionRepository) {
         this.accountRepository = accountRepository;
+        this.processedTransactionRepository = processedTransactionRepository;
     }
 
     // @Transactional ensures that a group of database operations either all succeed
@@ -33,14 +40,16 @@ public class AccountService {
     }
 
     @Transactional
-    public void processTransaction(String fromAccountId, String toAccountId, BigDecimal amount) {
-        Account fromAccount = accountRepository.findById(fromAccountId)
+    public void processTransaction(String transactionId, String fromAccountId, String toAccountId, BigDecimal amount) {
+        processedTransactionRepository.save(new ProcessedTransaction(transactionId, Instant.now()));
+
+        Account fromAccount = accountRepository.findByIdWithLock(fromAccountId)
                 .orElseThrow(() -> new RuntimeException("From account not found: " + fromAccountId));
-        Account toAccount = accountRepository.findById(toAccountId)
+        Account toAccount = accountRepository.findByIdWithLock(toAccountId)
                 .orElseThrow(() -> new RuntimeException("To account not found: " + toAccountId));
 
         if (fromAccount.getBalance().compareTo(amount) < 0) {
-            throw new RuntimeException("Insufficient funds in from account: " + fromAccountId);
+           throw new InsufficientFundsException("Insufficient funds for account: " + fromAccountId);
         }
 
         fromAccount.setBalance(fromAccount.getBalance().subtract(amount));
@@ -61,7 +70,7 @@ public class AccountService {
 
     @Transactional
     public Account updateBalance(String accountId, BigDecimal newBalance) {
-        Account account = accountRepository.findById(accountId)
+        Account account = accountRepository.findByIdWithLock(accountId)
                 .orElseThrow(() -> new RuntimeException("Account not found: " + accountId));
 
         account.setBalance(newBalance);
@@ -70,7 +79,7 @@ public class AccountService {
 
     @Transactional
     public boolean debitAccount(String accountId, BigDecimal amount) {
-        Account account = accountRepository.findById(accountId)
+        Account account = accountRepository.findByIdWithLock(accountId)
                 .orElseThrow(() -> new RuntimeException("Account not found: " + accountId));
 
         if (account.getBalance().compareTo(amount) >= 0) {
@@ -83,7 +92,7 @@ public class AccountService {
 
     @Transactional
     public void creditAccount(String accountId, BigDecimal amount) {
-        Account account = accountRepository.findById(accountId)
+        Account account = accountRepository.findByIdWithLock(accountId)
                 .orElseThrow(() -> new RuntimeException("Account not found: " + accountId));
 
         account.setBalance(account.getBalance().add(amount));

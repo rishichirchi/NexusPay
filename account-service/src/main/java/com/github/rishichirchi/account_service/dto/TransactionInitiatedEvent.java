@@ -10,6 +10,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @Data
 public class TransactionInitiatedEvent {
+    private String transactionId;
     private String fromAccountId;
     private String toAccountId;
     private BigDecimal amount;
